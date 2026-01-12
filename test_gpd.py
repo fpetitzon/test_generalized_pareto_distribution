@@ -14,13 +14,15 @@ def test_gpd_math():
     # Test parameters
     threshold = 0.0
     alpha = 2.0
-    scale = 1.0
+    beta = 1.0
+    scale = 1.0 / beta  # Scale derived from beta
     xi = 1.0 / alpha  # Shape parameter
 
     print(f"Parameters:")
     print(f"  Threshold (μ): {threshold}")
-    print(f"  Alpha (α): {alpha}")
-    print(f"  Scale (σ): {scale}")
+    print(f"  Alpha (α): {alpha} - tail slope parameter")
+    print(f"  Beta (β): {beta} - beginning slope parameter")
+    print(f"  Derived scale (σ): {scale}")
     print(f"  Derived shape (ξ): {xi}")
     print()
 

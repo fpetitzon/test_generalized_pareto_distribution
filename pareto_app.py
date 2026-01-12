@@ -5,8 +5,11 @@ This application displays the Generalized Pareto Distribution (GPD) CDF
 in both linear and log-log scale, with interactive parameter controls.
 
 The implementation uses a parameterization where the parameters directly
-correspond to the slope behavior on a log-log scale, which differs from
-the standard Wikipedia implementation.
+correspond to the slope behavior on a log-log scale:
+- Alpha (α): controls the tail slope (approaches -α as x → ∞)
+- Beta (β): controls the beginning slope (scale σ = 1/β)
+
+This differs from the standard Wikipedia implementation.
 """
 
 import numpy as np
@@ -24,18 +27,22 @@ class GeneralizedParetoDistribution:
     threshold : float
         The threshold parameter (mu) - minimum value of the distribution
     alpha : float
-        First parameter - controls the tail index (slope on log-log scale)
+        First parameter - controls the tail slope on log-log scale
         For heavy-tailed distributions: alpha > 0
         For exponential-like: alpha → ∞
-    scale : float
-        Second parameter - scale parameter (sigma)
-        Controls the spread of the distribution
+        The tail slope approaches -alpha as x → ∞
+    beta : float
+        Second parameter - controls the beginning slope on log-log scale
+        Larger beta → steeper slope near the threshold (smaller scale)
+        Related to scale by: sigma = 1/beta
     """
 
-    def __init__(self, threshold=0.0, alpha=2.0, scale=1.0):
+    def __init__(self, threshold=0.0, alpha=2.0, beta=1.0):
         self.threshold = threshold
         self.alpha = alpha
-        self.scale = scale
+        self.beta = beta
+        # Internal scale parameter computed from beta
+        self.scale = 1.0 / beta
 
     def cdf(self, x):
         """
@@ -106,7 +113,7 @@ class InteractiveParetoViewer:
         # Initial parameters
         self.threshold_init = 0.0
         self.alpha_init = 2.0
-        self.scale_init = 1.0
+        self.beta_init = 1.0
 
         # Create the figure and subplots
         self.fig = plt.figure(figsize=(14, 8))
@@ -119,25 +126,25 @@ class InteractiveParetoViewer:
         # Create sliders
         self.ax_threshold = self.fig.add_subplot(gs[2, 0])
         self.ax_alpha = self.fig.add_subplot(gs[2, 1])
-        self.ax_scale = plt.axes([0.1, 0.05, 0.8, 0.03])
+        self.ax_beta = plt.axes([0.1, 0.05, 0.8, 0.03])
 
         self.slider_threshold = Slider(
             self.ax_threshold, 'Threshold (μ)',
             -5.0, 5.0, valinit=self.threshold_init, valstep=0.1
         )
         self.slider_alpha = Slider(
-            self.ax_alpha, 'Alpha (slope param)',
+            self.ax_alpha, 'Alpha (tail slope)',
             0.1, 10.0, valinit=self.alpha_init, valstep=0.1
         )
-        self.slider_scale = Slider(
-            self.ax_scale, 'Scale (σ)',
-            0.1, 5.0, valinit=self.scale_init, valstep=0.1
+        self.slider_beta = Slider(
+            self.ax_beta, 'Beta (beginning slope)',
+            0.1, 5.0, valinit=self.beta_init, valstep=0.1
         )
 
         # Connect sliders to update function
         self.slider_threshold.on_changed(self.update)
         self.slider_alpha.on_changed(self.update)
-        self.slider_scale.on_changed(self.update)
+        self.slider_beta.on_changed(self.update)
 
         # Initial plot
         self.update(None)
@@ -150,12 +157,13 @@ class InteractiveParetoViewer:
         # Get current parameter values
         threshold = self.slider_threshold.val
         alpha = self.slider_alpha.val
-        scale = self.slider_scale.val
+        beta = self.slider_beta.val
 
         # Create distribution object
-        gpd = GeneralizedParetoDistribution(threshold, alpha, scale)
+        gpd = GeneralizedParetoDistribution(threshold, alpha, beta)
 
-        # Generate x values
+        # Generate x values (scale = 1/beta for range calculation)
+        scale = 1.0 / beta
         x_max = threshold + 20 * scale
         x_min = threshold - 1
         x_linear = np.linspace(x_min, x_max, 1000)
@@ -185,7 +193,7 @@ class InteractiveParetoViewer:
 
         # Add parameter info
         xi = 1.0/alpha
-        info_text = f'α={alpha:.2f}, σ={scale:.2f}, μ={threshold:.2f}\nξ={xi:.3f}'
+        info_text = f'α={alpha:.2f}, β={beta:.2f}, μ={threshold:.2f}\nσ={scale:.2f}, ξ={xi:.3f}'
         self.ax_linear.text(0.02, 0.98, info_text, transform=self.ax_linear.transAxes,
                            fontsize=9, verticalalignment='top',
                            bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
@@ -214,8 +222,12 @@ class InteractiveParetoViewer:
         self.ax_loglog.set_title('Log-Log Scale', fontsize=12, fontweight='bold')
         self.ax_loglog.legend(loc='best')
 
+        # Calculate actual beginning slope at x = μ + σ
+        x_begin = threshold + scale
+        slope_begin = -(x_begin) / (scale * (1 + 1/alpha))
+
         # Add slope info
-        slope_text = f'Log-log slope ≈ -{alpha:.2f}'
+        slope_text = f'Tail slope: -{alpha:.2f}\nBeginning slope (x=μ+σ): {slope_begin:.2f}'
         self.ax_loglog.text(0.02, 0.02, slope_text, transform=self.ax_loglog.transAxes,
                            fontsize=9, verticalalignment='bottom',
                            bbox=dict(boxstyle='round', facecolor='lightgreen', alpha=0.5))
@@ -233,13 +245,14 @@ def main():
     print("Generalized Pareto Distribution Interactive Viewer")
     print("=" * 60)
     print("\nThis application displays the GPD CDF with a parameterization")
-    print("where the parameters control the slope on a log-log scale.")
+    print("where the parameters control the slopes on a log-log scale.")
     print("\nParameters:")
     print("  • Threshold (μ): Minimum value of the distribution")
-    print("  • Alpha: Controls tail index (slope on log-log scale)")
-    print("  • Scale (σ): Controls the spread")
+    print("  • Alpha (α): Controls tail slope (slope at x → ∞)")
+    print("  • Beta (β): Controls beginning slope (scale = 1/β)")
     print("\nThe log-log plot shows the survival function S(x) = 1 - F(x)")
-    print("with approximate slope -α for large x.")
+    print("  • Tail slope: approximately -α for large x")
+    print("  • Beginning slope: depends on α, β, and μ")
     print("\nAdjust the sliders to explore different parameter combinations!")
     print("=" * 60)
 
